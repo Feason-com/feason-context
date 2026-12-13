@@ -36,8 +36,17 @@ export interface StudyCitation {
 
 export interface StudyCoverage {
   requestedTraditions: string[];
-  /** Source labels indicate retrieval coverage, not doctrinal agreement. */
+  /** Unique tradition labels on retrieved passages, in packet order. */
+  traditionsWithSourcePassages: string[];
+  /** Requested labels with no matching retrieved passage, in requested order. */
+  traditionsWithoutSourcePassages: string[];
+  /** Unique tradition labels on returned positions, in packet order. */
+  traditionsWithPositions: string[];
+  /** Requested labels with no matching returned position, in requested order. */
+  traditionsWithoutPositions: string[];
+  /** @deprecated Use traditionsWithSourcePassages. */
   representedTraditions: string[];
+  /** @deprecated Use traditionsWithoutSourcePassages. */
   missingTraditions: string[];
 }
 
@@ -108,17 +117,26 @@ export class FeasonStudyClient {
     options.signal?.throwIfAborted();
     const counts: StudyResult['verification']['counts'] = { verified: 0, not_verified: 0, unavailable: 0, not_requested: 0 };
     for (const citation of citations) counts[citation.status] += 1;
-    const representedTraditions = uniqueLabels(evidence.flatMap((item) => item.tradition));
-    const coverage = {
+    const traditionsWithSourcePassages = uniqueLabels(evidence.flatMap((item) => item.tradition));
+    const traditionsWithPositions = uniqueLabels(packet.interpretivePositions.map((item) => item.tradition));
+    const without = (labels: string[]) => traditions.filter((name) => !labels.some((label) => sameLabel(label, name)));
+    const traditionsWithoutSourcePassages = without(traditionsWithSourcePassages);
+    const traditionsWithoutPositions = without(traditionsWithPositions);
+    const coverage: StudyCoverage = {
       requestedTraditions: traditions,
-      representedTraditions,
-      missingTraditions: traditions.filter((name) => !representedTraditions.some((item) => sameLabel(item, name))),
+      traditionsWithSourcePassages,
+      traditionsWithoutSourcePassages,
+      traditionsWithPositions,
+      traditionsWithoutPositions,
+      representedTraditions: [...traditionsWithSourcePassages],
+      missingTraditions: [...traditionsWithoutSourcePassages],
     };
     return {
       packet, citations, coverage,
       verification: { requested, allVerified: citations.length > 0 && counts.verified === citations.length, counts },
       caveats: [...packet.retrievalMetadata.caveats, comparisonCaveat, verificationCaveat,
-        ...(coverage.missingTraditions.length ? ['Missing traditions indicate retrieval or corpus coverage limits, not absence of teaching.'] : []),
+        ...(coverage.traditionsWithoutSourcePassages.length ? ['Some requested traditions have no labeled passages in this retrieval; this does not mean no position was returned.'] : []),
+        ...(coverage.traditionsWithoutPositions.length ? ['Some requested traditions have no returned position; this does not imply absence of teaching.'] : []),
         ...(!evidence.length ? ['No passage evidence was returned; no conclusion can be drawn from this packet.'] : []),
       ],
     };

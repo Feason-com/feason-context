@@ -94,9 +94,18 @@ positions. The result keeps the requested order and uses one shared packet:
 - `sources_only`: passage sources carry this label, with no returned position.
 - `not_represented`: neither a position nor a labeled source was returned.
 
-`coverage` describes **retrieved passage-source labels**, independently of
-position availability or citation verification. A position may cite passages not
-included in this retrieval; those IDs appear in `missingPositionPassageIds`.
+Both `study()` and `compareTraditions()` report two independent kinds of coverage:
+
+| Label on returned content | Present in the packet | Requested but not returned |
+| --- | --- | --- |
+| Retrieved source passage | `traditionsWithSourcePassages` | `traditionsWithoutSourcePassages` |
+| Attributed position summary | `traditionsWithPositions` | `traditionsWithoutPositions` |
+
+The old `representedTraditions` and `missingTraditions` fields remain as
+deprecated passage-only aliases. Display “no source passages retrieved” and
+“no position returned” separately; neither proves a tradition has no teaching.
+A returned position may cite passages not included in this retrieval; those IDs
+appear in `missingPositionPassageIds` even when the tradition has other passages.
 Inspect that list and citation statuses before presenting a position as checked.
 Consensus and disagreement remain exactly as supplied by the server and describe
 all positions in the raw packet, rather than just the selected perspectives.

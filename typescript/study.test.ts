@@ -182,6 +182,33 @@ describe('Feason study workflows', () => {
     expect(context.evidencePacket).toHaveBeenCalledTimes(1);
   });
 
+  it('reports passage-only, position-only, both, and neither independently', async () => {
+    const packet = fixturePacket();
+    const position = packet.interpretivePositions[0]!;
+    packet.interpretivePositions.push({ ...position, tradition: 'Fixture Tradition C', sourcePassageIds: ['not-retrieved'] });
+    const result = await new FeasonStudyClient({ context: client(packet) }).compareTraditions({
+      topic: 'Compare fixture sources',
+      traditions: ['fixture tradition c', 'FIXTURE TRADITION B', 'Fixture Tradition A', 'Fixture Tradition D'],
+      verifyCitations: false,
+    });
+    expect(result.coverage).toEqual({
+      requestedTraditions: ['fixture tradition c', 'FIXTURE TRADITION B', 'Fixture Tradition A', 'Fixture Tradition D'],
+      traditionsWithSourcePassages: ['Fixture Tradition A', 'Fixture Tradition B'],
+      traditionsWithoutSourcePassages: ['fixture tradition c', 'Fixture Tradition D'],
+      traditionsWithPositions: ['Fixture Tradition A', 'Fixture Tradition C'],
+      traditionsWithoutPositions: ['FIXTURE TRADITION B', 'Fixture Tradition D'],
+      representedTraditions: ['Fixture Tradition A', 'Fixture Tradition B'],
+      missingTraditions: ['fixture tradition c', 'Fixture Tradition D'],
+    });
+    expect(result.perspectives[0]).toMatchObject({
+      status: 'positions_available',
+      sourcePassageIds: [],
+      missingPositionPassageIds: ['not-retrieved'],
+    });
+    expect(result.perspectives[0]!.positions[0]!.tradition).toBe('Fixture Tradition C');
+    expect(result.packet).toBe(packet);
+  });
+
   it('discloses position citations absent from the retrieved evidence', async () => {
     const packet = fixturePacket();
     packet.interpretivePositions[0]!.sourcePassageIds.push('not-retrieved');
@@ -278,6 +305,9 @@ describe('Feason study workflows', () => {
     expect(result.citations).toEqual([]);
     expect(result.verification.allVerified).toBe(false);
     expect(result.coverage.missingTraditions).toEqual(['Fixture Tradition A']);
+    expect(result.coverage.traditionsWithoutSourcePassages).toEqual(['Fixture Tradition A']);
+    expect(result.coverage.traditionsWithoutPositions).toEqual([]);
+    expect(result.coverage.traditionsWithPositions).toEqual(['Fixture Tradition A']);
     expect(result.caveats.join(' ')).toContain('no conclusion');
   });
 
